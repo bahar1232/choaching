@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Coaching - פלטפורמת אימונים, סרטונים ומשוב בין מאמנים למתאמנים">
+  <title>Coaching</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--panel2:#1a2940;--line:#2a3a52;--txt:#f4f7fb;--muted:#a8b5c8;--accent:#69e0b2;--danger:#ff8585}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#111c2d);color:var(--txt);font-family:Arial, sans-serif;min-height:100vh}
+    header{padding:22px max(18px,calc((100vw - 1050px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{font-size:25px;font-weight:800;letter-spacing:.3px}.brand span{color:var(--accent)}
+    main{max-width:1050px;margin:28px auto;padding:0 16px 60px}.card{background:rgba(19,30,48,.96);border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 12px 35px #0002}
+    h1,h2,h3{margin:0 0 14px}h1{font-size:26px}h2{font-size:20px}p{color:var(--muted);line-height:1.6}
+    input,select,textarea,button{font:inherit;border-radius:11px;padding:12px;border:1px solid var(--line);background:#0e1929;color:var(--txt);width:100%}
+    textarea{min-height:90px;resize:vertical}label{display:block;color:var(--muted);font-size:14px;margin:12px 0 6px}
+    button{background:var(--accent);color:#092018;border:0;font-weight:700;cursor:pointer;margin-top:12px}button.secondary{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}button.danger{background:#5a2932;color:#fff}
+    button:disabled{opacity:.55;cursor:not-allowed}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs button{width:auto;margin:0}.tabs button.active{outline:2px solid var(--accent)}
+    .hidden{display:none!important}.muted{color:var(--muted)}.item{padding:14px;background:#0e1929;border:1px solid var(--line);border-radius:13px;margin:10px 0}.item h3{margin-bottom:6px}
+    .tag{display:inline-block;padding:5px 9px;border-radius:20px;background:#20384a;color:var(--accent);font-size:12px}.notice{padding:12px;border-radius:12px;background:#183329;color:#baf6dd;margin:12px 0}.error{background:#48252c;color:#ffd0d0}
+    .topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.topline button{width:auto;margin:0}
+    .day{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center;margin:8px 0}.day strong{font-size:14px}
+    a{color:var(--accent)}small{color:var(--muted)}
+    @media(max-width:650px){header{padding:16px}.row{grid-template-columns:1fr}.day{grid-template-columns:1fr}.card{padding:16px}main{margin-top:16px}}
+  </style>
+</head>
+<body>
+<header><div class="brand">Coaching<span>.</span></div><div id="headerUser" class="muted">פלטפורמת אימונים</div></header>
+<main>
+  <section id="authView" class="card">
+    <h1>ברוכים הבאים ל-Coaching</h1>
+    <p>התחברו כדי לנהל אימונים, לשלוח סרטונים ולקבל משוב מהמאמן.</p>
+    <div class="tabs"><button id="showLogin" class="active" type="button">התחברות</button><button id="showSignup" class="secondary" type="button">פתיחת חשבון</button></div>
+    <label>כתובת אימייל</label><input id="email" type="email" autocomplete="email" placeholder="name@example.com">
+    <label>סיסמה</label><input id="password" type="password" autocomplete="current-password" placeholder="לפחות 6 תווים">
+    <div id="signupFields" class="hidden">
+      <label>שם לתצוגה</label><input id="displayName" placeholder="איך להציג אותך באפליקציה?">
+      <p><span class="tag">תפקיד ברירת מחדל: מתאמן</span> חשבון מאמן מופעל רק באמצעות קוד הזמנה מיוחד.</p>
+    </div>
+    <button id="authButton">התחברות</button><div id="authMessage"></div>
+  </section>
+
+  <section id="appView" class="hidden">
+    <div class="card topline"><div><h1 id="welcomeTitle">שלום!</h1><div id="roleLabel" class="muted"></div></div><button id="logout" class="secondary">התנתקות</button></div>
+    <div class="tabs" id="mainTabs"></div>
+    <div id="dashboard"></div>
+  </section>
+  <div class="muted" style="text-align:center;margin-top:25px"><small>Coaching · גרסת התחלה. מידע נשמר בחשבון הפרטי שלך.</small></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./app-config.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const cfg = window.COACHING_CONFIG || {};
+  const ready = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY &&
+    !cfg.SUPABASE_URL.includes("YOUR_") && !cfg.SUPABASE_ANON_KEY.includes("YOUR_");
+  let db = null, user = null, profile = null, authMode = "login", activeTab = "home";
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const msg = (id, text, error=false) => { $(id).innerHTML = text ? `<div class="notice ${error?'error':''}">${esc(text)}</div>` : ""; };
+  const call = async (promise) => { const {data,error}=await promise; if(error) throw error; return data; };
+
+  function setMode(mode){
+    authMode=mode; $("signupFields").classList.toggle("hidden",mode!=="signup");
+    $("showLogin").classList.toggle("active",mode==="login"); $("showLogin").classList.toggle("secondary",mode!=="login");
+    $("showSignup").classList.toggle("active",mode==="signup"); $("showSignup").classList.toggle("secondary",mode!=="signup");
+    $("authButton").textContent=mode==="login"?"התחברות":"יצירת חשבון"; msg("authMessage","");
+  }
+  $("showLogin").onclick=()=>setMode("login"); $("showSignup").onclick=()=>setMode("signup");
+  $("authButton").onclick=async()=>{
+    if(!ready){msg("authMessage","צריך להגדיר תחילה את פרטי Supabase בקובץ app-config.js.",true);return;}
+    const email=$("email").value.trim(),password=$("password").value;
+    try{
+      $("authButton").disabled=true;
+      if(authMode==="login"){
+        await call(db.auth.signInWithPassword({email,password}));
+      }else{
+        const display_name=$("displayName").value.trim();
+        if(!display_name) throw new Error("יש להזין שם לתצוגה.");
+        const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name}}});
+        if(error) throw error;
+        if(!data.session){msg("authMessage","נשלח אליך אימייל לאימות החשבון. אשר אותו ואז התחבר.");return;}
+      }
+      await loadSession();
+    }catch(e){msg("authMessage",e.message||"אירעה שגיאה",true);}
+    finally{$("authButton").disabled=false;}
+  };
+  $("logout").onclick=async()=>{await db.auth.signOut();user=null;profile=null;showAuth();};
+
+  function showAuth(){$("authView").classList.remove("hidden");$("appView").classList.add("hidden");$("headerUser").textContent="פלטפורמת אימונים";}
+  async function loadSession(){
+    const {data:{session}}=await db.auth.getSession(); user=session?.user||null;
+    if(!user){showAuth();return;}
+    profile=await call(db.from("profiles").select("*").eq("id",user.id).single());
+    $("authView").classList.add("hidden");$("appView").classList.remove("hidden");
+    $("headerUser").textContent=profile.display_name||user.email;
+    $("welcomeTitle").textContent=`שלום, ${profile.display_name||"!"}`;
+    $("roleLabel").textContent=profile.role==="coach"?"חשבון מאמן":"חשבון מתאמן";
+    buildTabs(); await renderTab("home");
+  }
+  function buildTabs(){
+    const tabs=profile.role==="coach"?[["home","סקירה"],["videos","סרטונים"],["plans","תוכניות"],["settings","הגדרות"]]:
+      [["home","סקירה"],["coaches","בחירת מאמן"],["upload","שליחת סרטון"],["schedule","תוכנית אימונים"],["settings","הגדרות"]];
+    $("mainTabs").innerHTML=tabs.map(([id,label])=>`<button class="${id===activeTab?"active":"secondary"}" data-tab="${id}">${label}</button>`).join("");
+    $("mainTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;buildTabs();renderTab(activeTab);});
+  }
+  async function renderTab(tab){
+    const root=$("dashboard"); root.innerHTML='<div class="card">טוען...</div>';
+    try{
+      if(tab==="home") return await home(root);
+      if(tab==="coaches") return await coaches(root);
+      if(tab==="upload") return upload(root);
+      if(tab==="videos") return await videos(root);
+      if(tab==="schedule"||tab==="plans") return await plans(root,profile.role==="coach");
+      if(tab==="settings") return settings(root);
+    }catch(e){root.innerHTML=`<div class="card notice error">${esc(e.message||"שגיאה בטעינת הנתונים")}</div>`;}
+  }
+  async function home(root){
+    if(profile.role==="trainee"){
+      const links=await call(db.from("coach_trainees").select("id,coach_id,status,profiles:coach_id(display_name)").eq("trainee_id",user.id));
+      const vids=await call(db.from("training_videos").select("id,status,created_at").eq("trainee_id",user.id).order("created_at",{ascending:false}).limit(5));
+      root.innerHTML=`<div class="card"><h2>החשבון שלך</h2><p>מאמנים מחוברים: <b>${links.length}</b> · סרטונים שהעלית: <b>${vids.length}</b></p>${links.map(x=>`<div class="item">מאמן: ${esc(x.profiles?.display_name||"מאמן")} <span class="tag">${esc(x.status)}</span></div>`).join("")||"<p>עדיין לא בחרת מאמן. עבור ללשונית בחירת מאמן.</p>"}</div>`;
+    }else{
+      const links=await call(db.from("coach_trainees").select("id,trainee_id,profiles:trainee_id(display_name)").eq("coach_id",user.id));
+      const vids=await call(db.from("training_videos").select("id,status").eq("coach_id",user.id));
+      root.innerHTML=`<div class="card"><h2>סקירת המאמן</h2><p>מתאמנים: <b>${links.length}</b> · סרטונים שהתקבלו: <b>${vids.length}</b></p><p>בלשונית סרטונים אפשר לצפות בהגשות ולשלוח משוב.</p></div>`;
+    }
+  }
+  async function coaches(root){
+    const list=await call(db.from("profiles").select("id,display_name").eq("role","coach").order("display_name"));
+    const existing=await call(db.from("coach_trainees").select("coach_id").eq("trainee_id",user.id));
+    const ids=new Set(existing.map(x=>x.coach_id));
+    root.innerHTML=`<div class="card"><h2>בחירת מאמן</h2><p>בחר מאמן מהרשימה כדי להתחבר אליו.</p>${list.map(c=>`<div class="item topline"><div><b>${esc(c.display_name||"מאמן")}</b></div><button data-coach="${c.id}" ${ids.has(c.id)?"disabled":""}>${ids.has(c.id)?"נבחר":"בחירת מאמן"}</button></div>`).join("")||"<p>עדיין אין מאמנים רשומים במערכת.</p>"}</div>`;
+    root.querySelectorAll("[data-coach]").forEach(b=>b.onclick=async()=>{try{await call(db.from("coach_trainees").insert({coach_id:b.dataset.coach,trainee_id:user.id}));await coaches(root);}catch(e){alert(e.message);}});
+  }
+  function upload(root){
+    root.innerHTML=`<div class="card"><h2>שליחת סרטון למאמן</h2><p>בחר סרטון אימון. מומלץ להשתמש בקובץ קצר ובחיבור Wi-Fi.</p><label>מאמן</label><select id="uploadCoach"><option value="">טוען מאמנים...</option></select><label>סרטון</label><input id="videoFile" type="file" accept="video/*"><label>הערה למאמן (לא חובה)</label><textarea id="videoNote" placeholder="מה תרצה שהמאמן יבדוק?"></textarea><button id="sendVideo">שליחת הסרטון</button><div id="uploadMsg"></div></div>`;
+    (async()=>{try{const links=await call(db.from("coach_trainees").select("coach_id,profiles:coach_id(display_name)").eq("trainee_id",user.id));$("uploadCoach").innerHTML=links.map(x=>`<option value="${x.coach_id}">${esc(x.profiles?.display_name||"מאמן")}</option>`).join("")||'<option value="">אין מאמן מחובר</option>';}catch(e){msg("uploadMsg",e.message,true);}})();
+    $("sendVideo").onclick=async()=>{const file=$("videoFile").files[0],coach=$("uploadCoach").value;if(!file||!coach){msg("uploadMsg","בחר מאמן וקובץ סרטון.",true);return;}if(file.size>100*1024*1024){msg("uploadMsg","הקובץ גדול מ-100MB. בחר סרטון קטן יותר.",true);return;}
+      try{$("sendVideo").disabled=true;msg("uploadMsg","מעלה סרטון...");const path=`${user.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;await call(db.storage.from("training-videos").upload(path,file,{contentType:file.type||"video/mp4"}));await call(db.from("training_videos").insert({trainee_id:user.id,coach_id:coach,storage_path:path,note:$("videoNote").value.trim()}));msg("uploadMsg","הסרטון נשלח בהצלחה.");$("videoFile").value="";}
+      catch(e){msg("uploadMsg",e.message||"ההעלאה נכשלה",true);}finally{$("sendVideo").disabled=false;}
+    };
+  }
+  async function videos(root){
+    const rows=await call(db.from("training_videos").select("id,trainee_id,storage_path,note,status,created_at,profiles:trainee_id(display_name)").eq("coach_id",user.id).order("created_at",{ascending:false}));
+    root.innerHTML=`<div class="card"><h2>סרטונים מהמתאמנים</h2>${rows.map(v=>`<div class="item"><b>${esc(v.profiles?.display_name||"מתאמן")}</b><p>${esc(v.note||"ללא הערה")}</p><small>${new Date(v.created_at).toLocaleString("he-IL")}</small><div><button class="secondary" data-open="${v.id}">צפייה בסרטון</button></div><label>משוב למתאמן</label><textarea id="fb-${v.id}" placeholder="כתוב הערות, תיקונים והמלצות..."></textarea><button data-feedback="${v.id}">שליחת משוב</button></div>`).join("")||"<p>עדיין לא התקבלו סרטונים.</p>"}</div>`;
+    for(const b of root.querySelectorAll("[data-open]")) b.onclick=async()=>{const v=rows.find(x=>x.id===b.dataset.open);const {data,error}=await db.storage.from("training-videos").createSignedUrl(v.storage_path,3600);if(error){alert(error.message);return;}window.open(data.signedUrl,"_blank","noopener");};
+    for(const b of root.querySelectorAll("[data-feedback]")) b.onclick=async()=>{try{const video_id=b.dataset.feedback,content=$(`fb-${video_id}`).value.trim();if(!content)throw new Error("כתוב משוב לפני השליחה.");await call(db.from("video_feedback").insert({video_id,coach_id:user.id,content}));await call(db.from("training_videos").update({status:"reviewed"}).eq("id",video_id));alert("המשוב נשלח.");}catch(e){alert(e.message);}};
+  }
+  async function plans(root,isCoach){
+    if(isCoach){
+      const links=await call(db.from("coach_trainees").select("trainee_id,profiles:trainee_id(display_name)").eq("coach_id",user.id));
+      root.innerHTML=`<div class="card"><h2>בניית תוכנית אימונים</h2><label>מתאמן</label><select id="planTrainee">${links.map(x=>`<option value="${x.trainee_id}">${esc(x.profiles?.display_name||"מתאמן")}</option>`).join("")}</select><label>משך התוכנית</label><select id="planLength"><option value="7">שבוע</option><option value="14">שבועיים</option></select><label>שם התוכנית</label><input id="planName" placeholder="לדוגמה: כוח וטכניקה"><div id="daysEditor"></div><button id="savePlan">שמירת התוכנית</button><div id="planMsg"></div></div><div id="existingPlans"></div>`;
+      const editor=()=>{const n=+$("planLength").value;const names=["יום ראשון","יום שני","יום שלישי","יום רביעי","יום חמישי","יום שישי","שבת"];$("daysEditor").innerHTML=Array.from({length:n},(_,i)=>`<div class="item"><strong>${names[i%7]} ${n===14?"(שבוע "+(i<7?1:2)+")":""}</strong><div class="day"><input id="type${i}" placeholder="סוג אימון / מנוחה"><select id="intensity${i}"><option>קל</option><option selected>בינוני</option><option>קשה</option><option>מקסימלי</option></select><input id="notes${i}" placeholder="הערות (לא חובה)"></div></div>`).join("");};$("planLength").onchange=editor;editor();
+      $("savePlan").onclick=async()=>{try{const trainee_id=$("planTrainee").value;if(!trainee_id)throw new Error("אין מתאמן משויך.");const days=+$("planLength").value;const plan=await call(db.from("training_plans").insert({coach_id:user.id,trainee_id,title:$("planName").value.trim()||"תוכנית אימונים",duration_days:days,active:true}).select().single());const entries=Array.from({length:days},(_,i)=>({plan_id:plan.id,day_index:i,training_type:$(`type${i}`).value.trim()||"מנוחה",intensity:$(`intensity${i}`).value,notes:$(`notes${i}`).value.trim()}));await call(db.from("training_plan_days").insert(entries));msg("planMsg","התוכנית נשמרה והמתאמן יכול לראות אותה.");}catch(e){msg("planMsg",e.message,true);}};
+    }else{
+      const plans=await call(db.from("training_plans").select("id,title,duration_days,created_at,training_plan_days(day_index,training_type,intensity,notes)").eq("trainee_id",user.id).eq("active",true).order("created_at",{ascending:false}));
+      root.innerHTML=`<div class="card"><h2>תוכנית האימונים שלי</h2>${plans.map(p=>`<div class="item"><h3>${esc(p.title)}</h3><span class="tag">${p.duration_days===14?"שבועיים":"שבוע"}</span>${(p.training_plan_days||[]).sort((a,b)=>a.day_index-b.day_index).map(d=>`<p><b>יום ${d.day_index+1}:</b> ${esc(d.training_type)} · ${esc(d.intensity)}${d.notes?" — "+esc(d.notes):""}</p>`).join("")}</div>`).join("")||"<p>המאמן עדיין לא פרסם עבורך תוכנית.</p>"}</div>`;
+    }
+  }
+  function settings(root){
+    root.innerHTML=`<div class="card"><h2>הגדרות חשבון</h2><p>שם לתצוגה: <b>${esc(profile.display_name||"לא הוגדר")}</b></p><p>תפקיד: <b>${profile.role==="coach"?"מאמן":"מתאמן"}</b></p>${profile.role==="trainee"?'<hr><h3>הפעלת חשבון מאמן</h3><p>אם קיבלת קוד הזמנה ממנהל המערכת, הזן אותו כאן. אין אפשרות להפוך חשבון למאמן ללא קוד תקף.</p><label>קוד הזמנה</label><input id="inviteCode" placeholder="קוד הזמנה"><button id="activateCoach">הפעלת חשבון מאמן</button><div id="settingsMsg"></div>':""}</div>`;
+    if(profile.role==="trainee")$("activateCoach").onclick=async()=>{try{const code=$("inviteCode").value.trim();if(!code)throw new Error("הזן קוד הזמנה.");await call(db.rpc("activate_coach",{invite_code:code}));profile=await call(db.from("profiles").select("*").eq("id",user.id).single());activeTab="home";buildTabs();await renderTab("home");}catch(e){msg("settingsMsg",e.message||"הקוד לא תקף",true);}};
+  }
+  async function init(){
+    if(!ready){showAuth();msg("authMessage","כדי להתחיל, צריך להגדיר את כתובת Supabase ואת המפתח הציבורי בקובץ app-config.js.");return;}
+    db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
+    await loadSession();db.auth.onAuthStateChange(()=>setTimeout(loadSession,0));
+  }
+  init();
+  if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+})();
+</script>
+</body>
+</html>
